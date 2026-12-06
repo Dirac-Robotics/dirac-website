@@ -76,13 +76,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Apply additive database migrations
-        run: npm run db:migrate
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-
       - name: Verify signup storage and founders notification
-        run: npm run waitlist:smoke
+        run: npm run waitlist:prepare
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}

@@ -19,7 +19,8 @@
     "build:preview": "node scripts/diracsim-local.mjs --build",
     "test:waitlist": "node --conditions=react-server --import tsx --test tests/waitlist.test.ts",
     "waitlist:smoke": "node --conditions=react-server --import tsx scripts/waitlist-smoke.ts",
-    "waitlist:verify-live": "node --conditions=react-server --import tsx scripts/verify-live-waitlist.ts"
+    "waitlist:verify-live": "node --conditions=react-server --import tsx scripts/verify-live-waitlist.ts",
+    "waitlist:prepare": "node --conditions=react-server --import tsx scripts/waitlist-smoke.ts --migrate"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "1.11.3",
