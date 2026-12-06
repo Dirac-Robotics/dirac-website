@@ -101,9 +101,7 @@ jobs:
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
         run: |
           az config set extension.use_dynamic_install=yes_without_prompt
-          az containerapp secret set --name ${{ env.IMAGE }} --resource-group dirac \
-            --secrets "waitlist-database-url=$WAITLIST_DATABASE_URL" "acs-connection-string=$ACS_CONNECTION_STRING" "email-from=$EMAIL_FROM" \
-            --output none
+          python3 scripts/update-containerapp-secrets.py
           az containerapp update \
             --name ${{ env.IMAGE }} \
             --resource-group dirac \
