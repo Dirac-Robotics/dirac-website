@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 
 export function ScrollScene({
@@ -15,6 +15,14 @@ export function ScrollScene({
 }) {
   const section = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 620px), (max-width: 900px) and (pointer: coarse)");
+    const update = () => setCompact(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const { scrollYProgress } = useScroll({
     target: section,
     offset: ["start start", "end start"],
@@ -24,7 +32,7 @@ export function ScrollScene({
 
   return (
     <section ref={section} className="scroll-scene mission-scene" aria-labelledby={labelledBy}>
-      <motion.div className="scene-artwork" style={reduceMotion ? undefined : { y, scale }} aria-hidden="true">
+      <motion.div className="scene-artwork" style={reduceMotion || compact ? { transform: "none" } : { y, scale }} aria-hidden="true">
         <picture>
           <source
             type="image/avif"

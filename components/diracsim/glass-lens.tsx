@@ -14,7 +14,9 @@ export function GlassLens() {
     // WebKit/Firefox can accept the syntax without rendering an SVG backdrop.
     // Keep their CSS frosted surface instead of replacing it with an inert URL.
     const svgBackdrop = /(?:Chrome|Chromium|Edg)\//.test(navigator.userAgent);
-    if (!element || !svgBackdrop || !CSS.supports("backdrop-filter", `url(#${id})`)) return;
+    // Keep the frosted CSS lens on touch devices: SVG backdrop displacement
+    // forces costly compositing as the material canvas moves behind a button.
+    if (!element || window.matchMedia("(pointer: coarse)").matches || !svgBackdrop || !CSS.supports("backdrop-filter", `url(#${id})`)) return;
     let previousSize = "";
     const observer = new ResizeObserver(() => {
       const width = Math.round(element.clientWidth);

@@ -119,12 +119,13 @@ const fragmentShader = `
 type SpecimenMesh = {
   element: HTMLElement;
   meshes: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>[];
+  centerY: number;
 };
 
 /** Decorative, authored 2.5D mechanisms, not a physics solver or product output. */
 export async function createMaterialScene(root: HTMLDivElement, signal: AbortSignal): Promise<() => void> {
+  const compactViewport = window.matchMedia("(max-width: 620px), (max-width: 900px) and (pointer: coarse)");
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const canvas = renderer.domElement;
@@ -133,7 +134,8 @@ export async function createMaterialScene(root: HTMLDivElement, signal: AbortSig
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   camera.position.z = 10;
-  const geometry = new THREE.PlaneGeometry(1, 1, 64, 64);
+  const subdivisions = compactViewport.matches ? 32 : 64;
+  const geometry = new THREE.PlaneGeometry(1, 1, subdivisions, subdivisions);
   const textures: THREE.Texture[] = [];
   const sourceImages = new Map<THREE.Texture, HTMLImageElement>();
   const specimens: SpecimenMesh[] = [];
@@ -141,6 +143,10 @@ export async function createMaterialScene(root: HTMLDivElement, signal: AbortSig
   let frame = 0;
   let visible = false;
   let lost = false;
+  let renderWidth = 0;
+  let renderHeight = 0;
+  let renderPixelRatio = 0;
+  let animationViewport = window.innerHeight;
 
   const dispose = () => {
     if (disposed) return;
@@ -168,13 +174,13 @@ export async function createMaterialScene(root: HTMLDivElement, signal: AbortSig
 
   function updatePoses() {
     const sectionTop = root.getBoundingClientRect().top + window.scrollY;
-    const viewport = window.innerHeight;
+    const viewport = animationViewport;
     const lastScroll = Math.max(0, document.documentElement.scrollHeight - viewport);
-    for (const { element, meshes } of specimens) {
+    for (const { centerY, meshes } of specimens) {
       // A single pass from the lower to the upper viewport. Absolute position
       // is the ONLY input: speed, direction, time and scroll-event count cannot
       // change the pose. Going back upwards exactly retraces the same action.
-      const center = sectionTop + element.offsetTop;
+      const center = sectionTop + centerY;
       const start = center - viewport * 0.88;
       // Even the lowest specimen completes on a tall monitor, where the footer
       // may be shorter than the distance to the top of the viewport.
@@ -208,7 +214,20 @@ export async function createMaterialScene(root: HTMLDivElement, signal: AbortSig
   function resize() {
     const width = root.clientWidth;
     const height = root.clientHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    const compact = compactViewport.matches;
+    const pixelRatio = Math.min(window.devicePixelRatio, compact ? 1.25 : 1.5);
+    // Mobile browser chrome emits resize events while scrolling. Keep the
+    // timeline stable until an actual width/orientation change, and never
+    // clear/reallocate the drawing buffer when the canvas size is unchanged.
+    if (!compact || width !== renderWidth) animationViewport = window.innerHeight;
+    if (width === renderWidth && height === renderHeight && pixelRatio === renderPixelRatio) {
+      if (!compact) requestFrame();
+      return;
+    }
+    if (pixelRatio !== renderPixelRatio) renderer.setPixelRatio(pixelRatio);
+    renderWidth = width;
+    renderHeight = height;
+    renderPixelRatio = pixelRatio;
     const textureSize = width <= 620 ? 512 : 1024;
     sourceImages.forEach((source, texture) => {
       if ((texture.image as HTMLCanvasElement).width === textureSize) return;
@@ -227,7 +246,9 @@ export async function createMaterialScene(root: HTMLDivElement, signal: AbortSig
     camera.top = height / 2;
     camera.bottom = -height / 2;
     camera.updateProjectionMatrix();
-    for (const { element, meshes } of specimens) {
+    for (const specimen of specimens) {
+      const { element, meshes } = specimen;
+      specimen.centerY = element.offsetTop;
       const style = getComputedStyle(element);
       for (const mesh of meshes) {
         mesh.visible = style.display !== "none";
@@ -285,7 +306,7 @@ export async function createMaterialScene(root: HTMLDivElement, signal: AbortSig
         scene.add(mesh);
         return mesh;
       });
-      specimens.push({ element, meshes });
+      specimens.push({ element, meshes, centerY: 0 });
     });
     root.appendChild(canvas);
     resize();
