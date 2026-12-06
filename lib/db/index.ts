@@ -16,7 +16,7 @@ const globalForDb = globalThis as unknown as {
 };
 
 const client =
-  globalForDb._pg ?? postgres(env.DATABASE_URL, { prepare: false });
+  globalForDb._pg ?? postgres(env.DATABASE_URL, { prepare: false, connect_timeout: 10, idle_timeout: 20, max: 10 });
 
 if (process.env.NODE_ENV !== "production") globalForDb._pg = client;
 

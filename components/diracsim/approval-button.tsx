@@ -1,0 +1,4 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+export function ApprovalButton({ id }: { id: string }) { const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const router = useRouter(); return <div><button className="launch-button outline" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { const res = await fetch("/api/preview/waitlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }); const body = await res.json(); if (!res.ok) throw new Error(body.error); router.refresh(); } catch (err) { setError(err instanceof Error ? err.message : "Please try again"); } finally { setBusy(false); } }}>{busy ? "Approving…" : "Approve & preview email"}</button>{error && <p role="alert">{error}</p>}</div>; }

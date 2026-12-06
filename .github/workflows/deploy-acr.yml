@@ -25,6 +25,7 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -68,11 +69,45 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Verify signup storage and founders notification
+        run: npm run waitlist:prepare
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          WAITLIST_DATABASE_URL: ${{ secrets.WAITLIST_DATABASE_URL || secrets.DATABASE_URL }}
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          ACS_CONNECTION_STRING: ${{ secrets.ACS_CONNECTION_STRING }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          ADMIN_NOTIFY_EMAIL: founders@diracrobotics.com
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          AZURE_STORAGE_KEY: ${{ secrets.AZURE_STORAGE_KEY }}
+          AZURE_STORAGE_CONTAINER: ${{ secrets.AZURE_STORAGE_CONTAINER }}
+          SITE_URL: https://diracrobotics.com
+          WAITLIST_MODE: database
+          WAITLIST_WORKER_ENABLED: "false"
+
       - name: Deploy to Azure Container Apps
         if: github.ref == 'refs/heads/main'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          WAITLIST_DATABASE_URL: ${{ secrets.WAITLIST_DATABASE_URL || secrets.DATABASE_URL }}
+          ACS_CONNECTION_STRING: ${{ secrets.ACS_CONNECTION_STRING }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
         run: |
           az config set extension.use_dynamic_install=yes_without_prompt
+          az containerapp secret set --name ${{ env.IMAGE }} --resource-group dirac \
+            --secrets "waitlist-database-url=$WAITLIST_DATABASE_URL" "acs-connection-string=$ACS_CONNECTION_STRING" "email-from=$EMAIL_FROM" \
+            --output none
           az containerapp update \
             --name ${{ env.IMAGE }} \
             --resource-group dirac \
-            --image ${{ env.REGISTRY }}/${{ env.IMAGE }}:sha-${{ github.sha }}
+            --image ${{ env.REGISTRY }}/${{ env.IMAGE }}:sha-${{ github.sha }} \
+            --min-replicas 1 \
+            --set-env-vars WAITLIST_DATABASE_URL=secretref:waitlist-database-url ACS_CONNECTION_STRING=secretref:acs-connection-string EMAIL_FROM=secretref:email-from SITE_URL=https://diracrobotics.com WAITLIST_MODE=database WAITLIST_WORKER_ENABLED=true \
+            --output none

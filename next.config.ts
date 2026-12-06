@@ -1,11 +1,13 @@
 import type { NextConfig } from "next";
 import { SITE } from "./lib/config/site";
 
+
 // One year, immutable: the browser keeps these across visits without
 // revalidating. Applied only to genuinely static public assets.
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   // `standalone` emits a self-contained server bundle (.next/standalone) for the
   // container image built in Docker/ACR. It is a no-op on Vercel.
   output: "standalone",
@@ -17,13 +19,8 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      { source: "/real2sim", destination: "/#how-it-works", permanent: true },
-      { source: "/evals", destination: "/#stage-04", permanent: true },
-      { source: "/deployments", destination: "/#stage-05", permanent: true },
-      { source: "/about", destination: "/#affiliations", permanent: true },
-      { source: "/contact", destination: SITE.bookingUrl, permanent: false },
-      { source: "/community-assets", destination: "/asset-pack", permanent: true },
-      { source: "/requests", destination: SITE.bookingUrl, permanent: false },
+      ...["/real2sim", "/evals", "/deployments", "/about", "/asset-pack", "/community-assets"].map(source => ({ source, destination: "/", permanent: false })),
+      ...["/contact", "/requests", "/signin", "/signin/check-email", "/schedule-demo"].map(source => ({ source, destination: SITE.bookingUrl, permanent: false })),
     ];
   },
   // User-uploaded and catalog media are rendered with plain <img> from public

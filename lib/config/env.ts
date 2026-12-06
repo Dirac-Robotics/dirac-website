@@ -11,6 +11,8 @@ import { z } from "zod";
 const serverSchema = z.object({
   // Postgres (Supabase or Neon). Use the pooled connection string on Vercel.
   DATABASE_URL: z.url(),
+  // Optional dedicated signup database; preserve legacy application data.
+  WAITLIST_DATABASE_URL: z.url().optional(),
 
   // Auth.js
   AUTH_SECRET: z.string().min(1),
@@ -41,6 +43,9 @@ const serverSchema = z.object({
 
   // Public origin, e.g. https://diracrobotics.com. Used in emails + metadata.
   SITE_URL: z.url().default("http://localhost:3000"),
+  WAITLIST_TEST_MARKER: z.string().regex(/^\d{13}$/).optional(),
+  WAITLIST_MODE: z.enum(["database", "preview"]).default("database"),
+  WAITLIST_WORKER_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
 });
 
 const parsed = serverSchema.safeParse(process.env);

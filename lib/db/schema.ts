@@ -431,3 +431,38 @@ export const sampleAttachments = pgTable("sample_attachments", {
 
 export type SampleRequest = typeof sampleRequests.$inferSelect;
 export type SampleAttachment = typeof sampleAttachments.$inferSelect;
+
+// A signup is also its durable notification outbox. Saving one row atomically
+// records both the request and the work that remains, even if email is down.
+export const waitlistSignups = pgTable("waitlist_signups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  company: text("company").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  notificationSentAt: timestamp("notification_sent_at", { withTimezone: true }),
+  notificationAttempts: integer("notification_attempts").notNull().default(0),
+  notificationAfter: timestamp("notification_after", { withTimezone: true }).notNull().defaultNow(),
+  notificationLease: uuid("notification_lease"),
+  notificationLeaseUntil: timestamp("notification_lease_until", { withTimezone: true }),
+  notificationOperationId: uuid("notification_operation_id").notNull().defaultRandom(),
+  notificationResumeState: text("notification_resume_state"),
+  notificationLastError: text("notification_last_error"),
+}, t => [
+  uniqueIndex("waitlist_email_unique").on(t.email),
+  index("waitlist_notification_due_idx").on(t.notificationAfter).where(sql`${t.notificationSentAt} IS NULL`),
+  index("waitlist_created_idx").on(t.createdAt.desc()),
+  check("waitlist_email_normalized", sql`${t.email} = lower(trim(${t.email})) AND length(${t.email}) BETWEEN 3 AND 254`),
+  check("waitlist_name_length", sql`length(${t.name}) BETWEEN 2 AND 100`),
+  check("waitlist_company_length", sql`length(${t.company}) BETWEEN 2 AND 160`),
+  check("waitlist_status_valid", sql`${t.status} IN ('pending', 'approved', 'declined')`),
+  check("waitlist_attempts_valid", sql`${t.notificationAttempts} >= 0`),
+]);
+
+// Hashed buckets, with atomic increments, bound the public signup endpoint.
+export const waitlistRateLimits = pgTable("waitlist_rate_limits", {
+  bucket: text("bucket").primaryKey(),
+  hits: integer("hits").notNull(),
+  resetsAt: timestamp("resets_at", { withTimezone: true }).notNull(),
+}, t => [index("waitlist_rate_limit_expiry_idx").on(t.resetsAt)]);

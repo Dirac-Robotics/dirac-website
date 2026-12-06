@@ -7,13 +7,8 @@ RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-# The committed lockfile resolves tarballs against an internal Microsoft npm
-# proxy (ms-feed-*.pkgs.visualstudio.com/.../npm/registry/...) that CI cannot
-# reach. Rewrite those URLs to the public registry. The package versions and
-# integrity hashes are identical, so `npm ci` stays deterministic.
-RUN sed -i -E 's#https://[^"]+/npm/registry/#https://registry.npmjs.org/#g' package-lock.json \
-  && npm config set registry https://registry.npmjs.org/ \
-  && npm ci --no-audit --no-fund
+# Versions and integrity hashes are pinned in the public-registry lockfile.
+RUN npm ci --no-audit --no-fund
 
 # ── builder ───────────────────────────────────────────────────────────────────
 FROM node:22-alpine AS builder
