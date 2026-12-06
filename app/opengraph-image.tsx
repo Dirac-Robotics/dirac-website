@@ -4,7 +4,7 @@ import { SITE } from "@/lib/config/site";
 
 // Social share image, generated at request time. Applies to every route via
 // the Next.js file convention (og:image + twitter:image fallback).
-export const alt = "Dirac Robotics, from robot to deployment";
+export const alt = "Dirac Robotics, a world where robots learn";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -46,10 +46,10 @@ export default function OpengraphImage() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <div style={{ fontSize: 76, lineHeight: 1.05, fontWeight: 700 }}>
-            From robot to deployment.
+            A world where robots learn
           </div>
           <div style={{ fontSize: 32, color: "#535650", maxWidth: 900 }}>
-            Model. Reconstruct. Train. Test. Improve.
+            Sunflower 0.1
           </div>
         </div>
 

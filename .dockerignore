@@ -24,6 +24,10 @@ screenshots
 .playwright-cli
 .claude
 .vscode
+.local-preview
+output
+tests
+docs
 
 # Docs and misc
 README.md

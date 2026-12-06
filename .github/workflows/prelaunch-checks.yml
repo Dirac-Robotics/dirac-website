@@ -1,0 +1,75 @@
+name: Sunflower launch checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [design/diracsim-prelaunch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launch-checks-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: dirac_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:waitlist
+        env:
+          TEST_DATABASE_URL: postgres://test:test@127.0.0.1:5432/dirac_test
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build:preview
+
+  verify-services:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/design/diracsim-prelaunch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Additive schema only. A failure stops the launch; never db:push or seed.
+      - name: Apply database migrations
+        run: npm run db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - name: Verify persisted signup and founders notification
+        run: npm run waitlist:smoke
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          ACS_CONNECTION_STRING: ${{ secrets.ACS_CONNECTION_STRING }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          ADMIN_NOTIFY_EMAIL: founders@diracrobotics.com
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          AZURE_STORAGE_KEY: ${{ secrets.AZURE_STORAGE_KEY }}
+          AZURE_STORAGE_CONTAINER: ${{ secrets.AZURE_STORAGE_CONTAINER }}
+          SITE_URL: https://diracrobotics.com
+          WAITLIST_MODE: database
+          WAITLIST_WORKER_ENABLED: "false"

@@ -41,6 +41,8 @@ const serverSchema = z.object({
 
   // Public origin, e.g. https://diracrobotics.com. Used in emails + metadata.
   SITE_URL: z.url().default("http://localhost:3000"),
+  WAITLIST_MODE: z.enum(["database", "preview"]).default("database"),
+  WAITLIST_WORKER_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
 });
 
 const parsed = serverSchema.safeParse(process.env);

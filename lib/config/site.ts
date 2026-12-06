@@ -5,7 +5,7 @@ export const SITE = {
   domain: "diracrobotics.com",
   url: "https://diracrobotics.com",
   description:
-    "Build accurate robot models, reconstruct real environments, and train, test, and improve policies before and after deployment.",
+    "Turn video, robot CAD, and telemetry into simulation-ready robots, objects, and scenes with Sunflower 0.1.",
   bookingUrl:
     "https://cal.com/founders-bow3m9/30min",
   contactEmail: "founders@diracrobotics.com",

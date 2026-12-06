@@ -63,3 +63,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local-only DiracSim signup data and invitation previews
+/.local-preview/
+
+# Original high-resolution image generations; optimized site images live in public/media.
+/output/imagegen/
+
+# Local material-motion and responsive review captures
+/output/validation/material-motion-v2/
