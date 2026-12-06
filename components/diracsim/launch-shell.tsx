@@ -38,7 +38,7 @@ export function LaunchShell({ children }: { children: React.ReactNode }) {
       <header className="launch-header">
         <Brand />
         <nav aria-label="Main navigation">
-          <a href={SITE.bookingUrl}>Schedule a demo <ArrowUpRight size={14} aria-hidden /></a>
+          <a href={SITE.bookingUrl} aria-label="Schedule a demo"><span className="demo-label-desktop">Schedule a demo</span><span className="demo-label-mobile">Book a demo</span><ArrowUpRight size={14} aria-hidden /></a>
         </nav>
       </header>
       {children}

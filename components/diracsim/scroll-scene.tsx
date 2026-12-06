@@ -25,15 +25,22 @@ export function ScrollScene({
   return (
     <section ref={section} className="scroll-scene mission-scene" aria-labelledby={labelledBy}>
       <motion.div className="scene-artwork" style={reduceMotion ? undefined : { y, scale }} aria-hidden="true">
-        <Image
-          src={image}
-          alt=""
-          fill
-          preload
-          quality={95}
-          sizes="(max-aspect-ratio: 16/9) 178vh, 100vw"
-          className="scene-photograph"
-        />
+        <picture>
+          <source
+            media="(max-width: 620px) and (max-aspect-ratio: 3/4)"
+            srcSet="/media/dirac-material-hero-phone-720-v1.webp 720w, /media/dirac-material-hero-phone-1440-v1.webp 1440w, /media/dirac-material-hero-phone-1620-v1.webp 1620w"
+            sizes="75vh"
+          />
+          <Image
+            src={image}
+            alt=""
+            fill
+            unoptimized
+            loading="eager"
+            fetchPriority="high"
+            className="scene-photograph"
+          />
+        </picture>
       </motion.div>
       <div className="scene-shade" aria-hidden="true" />
       {children}
