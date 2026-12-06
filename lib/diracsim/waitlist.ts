@@ -49,7 +49,9 @@ export function approveRequest(id: string) {
     if (entries.filter(e => e.status === "approved").length >= 100) throw new Error("The initial cohort of 100 is full.");
     entry.status = "approved"; entry.approvedAt = new Date().toISOString();
     entry.invitation = { subject: "Your Sunflower 0.1 early access is approved", text: `Hi ${entry.name},\n\nYour request to join Sunflower 0.1 early access has been approved.\n\nWe’ll be in touch with setup instructions so you can start bringing your robot and scene data into simulation.\n\nThe Dirac Robotics team`, delivery: "preview-only" };
-    const file = path.join(directory, `${id}.json`); const temp = `${file}.tmp`;
+    // Derive the filename from the stored email, never the request's path-like ID.
+    const storedId = createHash("sha256").update(entry.email).digest("hex");
+    const file = path.join(directory, `${storedId}.json`); const temp = `${file}.tmp`;
     await writeFile(temp, JSON.stringify(entry, null, 2), { mode: 0o600 }); await rename(temp, file);
     return entry;
   });
