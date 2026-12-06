@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { env } from "../lib/config/env";
-import { db } from "../lib/db";
+import { waitlistDb as db } from "../lib/waitlist/db";
 import { waitlistSignups } from "../lib/db/schema";
 import { waitlistNotifications, waitlistStore } from "../lib/waitlist/runtime";
 import { waitlistSchema } from "../lib/waitlist/validation";

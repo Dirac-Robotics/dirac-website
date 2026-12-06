@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { env } from "../lib/config/env";
-import { db } from "../lib/db";
+import { waitlistDb as db } from "../lib/waitlist/db";
 import { waitlistSignups } from "../lib/db/schema";
 
 // Read-only verification of a uniquely labelled submission made through the

@@ -11,6 +11,8 @@ import { z } from "zod";
 const serverSchema = z.object({
   // Postgres (Supabase or Neon). Use the pooled connection string on Vercel.
   DATABASE_URL: z.url(),
+  // Optional dedicated signup database; preserve legacy application data.
+  WAITLIST_DATABASE_URL: z.url().optional(),
 
   // Auth.js
   AUTH_SECRET: z.string().min(1),

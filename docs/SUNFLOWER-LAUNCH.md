@@ -7,6 +7,10 @@ with an expiring link. Schedule a demo links go straight to the founders' Cal.co
 
 ## Saved requests and email
 
+Production can use a separate `WAITLIST_DATABASE_URL`; when absent it falls back
+to `DATABASE_URL`. The launch uses a dedicated Azure database so legacy settings
+and data remain untouched. Migrations and verification target that same database.
+
 `POST /api/waitlist` validates name, email, and company/lab, applies database-backed
 rate limits, and inserts a normalized unique email into `waitlist_signups`. A 200
 means the database transaction committed. Duplicate submissions preserve the
@@ -30,10 +34,11 @@ The website does not create Sunflower accounts or automatically approve applican
 
 1. Run `npm run test:waitlist`, `npm run typecheck`, `npm run lint`, and
    `npm run build:preview`. CI also runs concurrent tests against PostgreSQL 17.
-2. Apply additive Drizzle migrations using `npm run db:migrate`. Do not use
-   `db:push` or reseed a production database. The waitlist migration only adds
-   its two tables, constraints, and indexes.
-3. Run `npm run waitlist:smoke` with the intended runtime settings. It creates
+2. Run `npm run waitlist:prepare` with the intended runtime settings to apply
+   additive Drizzle migrations to the signup database and verify its services.
+   Do not use `db:push` or reseed a production database. The waitlist migration
+   only adds its two tables, constraints, and indexes.
+3. To repeat the service check without migrations, run `npm run waitlist:smoke`. It creates
    one identifiable test signup and verifies a confirmed ACS founders notification.
    It reuses that record on repeat runs. No applicant gets an invitation.
 4. Merge after the launch checks succeed. The deployment repeats migrations and
