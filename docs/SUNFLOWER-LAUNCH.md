@@ -66,3 +66,11 @@ Postgres tests use a temporary local PGlite database by default; CI sets
 
 Research drafts remain in the repository, hidden from navigation and marked
 noindex. Only the homepage, registration, and privacy pages appear in the sitemap.
+
+For the post-deployment integration check, submit the public form using the name
+`Live website integration test`, company `Dirac Robotics - test only`, and the
+email `founders+sunflower-live-<13-digit timestamp>@diracrobotics.com`. Run the
+`Verify live early access signup` workflow with that timestamp. It only reads
+that synthetic record and checks the saved details and notification status;
+it does not create the row itself or email anyone. Also verify the notification
+in the founders mailbox, since provider acceptance alone is not proof of receipt.
