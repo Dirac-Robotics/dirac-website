@@ -18,8 +18,8 @@ export function SunflowerSection() {
     let requested = false;
     let release: (() => void) | undefined;
 
-    // The page and static artwork work without WebGL or JavaScript. Only load
-    // the renderer as the section approaches, and never for reduced motion.
+    // The page and static artwork work without WebGL or JavaScript. Wait until
+    // the section is visible so its full textures don't compete with the hero.
     async function activate() {
       if (preference.matches || requested || disposed) return;
       requested = true;
@@ -39,7 +39,7 @@ export function SunflowerSection() {
     }
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) void activate();
-    }, { rootMargin: "500px" });
+    }, { rootMargin: "0px" });
     observer.observe(root);
     const onPreference = () => {
       generation++;
