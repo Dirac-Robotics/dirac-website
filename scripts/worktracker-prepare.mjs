@@ -1,6 +1,8 @@
 import postgres from "postgres";
 import { readFile } from "node:fs/promises";
 
+import { migratePersonalGoals } from "./worktracker-personal-migration.mjs";
+
 const url = process.env.WAITLIST_DATABASE_URL || process.env.DATABASE_URL;
 if (!url) throw new Error("Tracker database URL is missing");
 const sql = postgres(url, { max: 1, prepare: false, connect_timeout: 15 });
@@ -20,6 +22,7 @@ try {
         SELECT COALESCE(max(id)+1,0), ${name}, ${email.toLowerCase()} FROM worktracker.members
         ON CONFLICT (email) DO NOTHING`;
     }
+    await migratePersonalGoals(tx);
     const client = process.env.WORKTRACKER_GOOGLE_CLIENT_ID;
     if (client) {
       if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(client))
