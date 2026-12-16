@@ -92,6 +92,22 @@ jobs:
           WAITLIST_MODE: database
           WAITLIST_WORKER_ENABLED: "false"
 
+      - uses: actions/setup-node@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Prepare tracker schema and member directory
+        if: github.ref == 'refs/heads/main'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/worktracker-prepare.mjs
+        env:
+          DATABASE_URL: ${{ secrets.WAITLIST_DATABASE_URL || secrets.DATABASE_URL }}
+          WORKTRACKER_MEMBERS: ${{ secrets.WORKTRACKER_MEMBERS }}
+          WORKTRACKER_GOOGLE_CLIENT_ID: ${{ vars.WORKTRACKER_GOOGLE_CLIENT_ID }}
+
       - name: Deploy to Azure Container Apps
         if: github.ref == 'refs/heads/main'
         env:
