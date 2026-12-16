@@ -57,6 +57,43 @@ let people = [],
 let db = { goals: [], projects: [], tasks: [], entries: [] };
 const stages = ["Planned", "In progress", "In review", "Done", "Blocked"],
   verdicts = ["Reading", "Useful", "Rejected", "Inconclusive"];
+let switchingSpace = false;
+function statePath(space = st.space) {
+  return space === "personal" ? "personal/state" : "state";
+}
+async function switchSpace(space) {
+  if (space === st.space) return true;
+  if (saving || switchingSpace) {
+    notify("Finishing the previous change.");
+    return false;
+  }
+  switchingSpace = true;
+  $("#app").inert = true;
+  try {
+    const data = await requestApi(statePath(space));
+    st.space = space;
+    sessionStorage.setItem("tracker-space", space);
+    installState(data);
+    resetFilters();
+    draft = null;
+    Object.assign(st, {
+      goal: "",
+      group: "all",
+      person: "all",
+      status: "",
+      kq: "",
+    });
+    render();
+    return true;
+  } catch (error) {
+    if (error.status === 401) location.reload();
+    else notify(error.message);
+    return false;
+  } finally {
+    switchingSpace = false;
+    $("#app").inert = false;
+  }
+}
 async function requestApi(path, options = {}) {
   const res = await fetch("/worktracker/api/" + path, {
     credentials: "same-origin",
@@ -97,7 +134,7 @@ async function commit(mutate) {
   const previous = structuredClone(db);
   try {
     mutate();
-    const next = await requestApi("state", {
+    const next = await requestApi(statePath(), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ revision, db }),
@@ -109,7 +146,7 @@ async function commit(mutate) {
     db = previous;
     if (error.status === 409) {
       try {
-        const fresh = await requestApi("state");
+        const fresh = await requestApi(statePath());
         installState(fresh);
         close();
         draft = null;
@@ -170,10 +207,9 @@ async function showSignIn() {
 }
 async function launch() {
   try {
-    const data = await requestApi("state");
+    const data = await requestApi(statePath());
     installState(data);
     st.month = today().slice(0, 7);
-    st.mine = true;
     render();
   } catch (e) {
     if (e.status === 401) {
@@ -189,6 +225,7 @@ async function launch() {
 let refreshing = false;
 async function refreshWorkspace() {
   if (
+    switchingSpace ||
     refreshing ||
     saving ||
     document.hidden ||
@@ -200,13 +237,16 @@ async function refreshWorkspace() {
   )
     return;
   refreshing = true;
-  const start = revision;
+  const start = revision,
+    space = st.space;
   try {
-    const data = await requestApi("state");
+    const data = await requestApi(statePath());
     if (
       saving ||
       modal ||
       draft ||
+      switchingSpace ||
+      st.space !== space ||
       revision !== start ||
       document.activeElement?.matches("input,textarea,select")
     )
@@ -225,9 +265,13 @@ window.addEventListener("focus", refreshWorkspace);
 setInterval(refreshWorkspace, 45000);
 const st = {
   view: "work",
+  space:
+    sessionStorage.getItem("tracker-space") === "personal"
+      ? "personal"
+      : "team",
   user: 0,
   month: "2026-12",
-  goal: "g1",
+  goal: "",
   mine: false,
   open: new Set(["p1"]),
   q: "",
@@ -332,7 +376,7 @@ const badge = (s) =>
   "</span>";
 const bar = (v) =>
   '<span class="bar"><i style="width:' + Number(v) + '%"></i></span>';
-const projects = () => db.projects.filter((x) => x.parent === st.goal),
+const projects = (goalId) => db.projects.filter((x) => x.parent === goalId),
   tasks = (p) => db.tasks.filter((t) => t.parent === p),
   goals = () => db.goals.filter((g) => g.month === st.month);
 function notify(msg) {
@@ -400,9 +444,36 @@ function render() {
     '</h1></div><div class="actions">' +
     (w
       ? btn(fmt(st.month, true), "month", "", "month", "calendar") +
-        btn("New goal", "edit-goal", "", "btn primary", "plus")
+        btn(
+          st.space === "personal" ? "New personal goal" : "New team goal",
+          "edit-goal",
+          "",
+          "btn primary",
+          "plus",
+        )
       : btn("Add note", "edit-entry", "", "btn primary", "plus")) +
     "</div></div>" +
+    '<div class="spacebar"><div class="spacetabs" aria-label="Workspace visibility">' +
+    [
+      ["team", w ? "Team goals" : "Team research"],
+      ["personal", w ? "My goals" : "My research"],
+    ]
+      .map(
+        ([key, label]) =>
+          "<button " +
+          attr("space", key) +
+          ' aria-pressed="' +
+          (st.space === key) +
+          '">' +
+          ic(key === "team" ? "users" : "user", "smalli") +
+          label +
+          "</button>",
+      )
+      .join("") +
+    "</div>" +
+    '<span class="audience">' +
+    (st.space === "personal" ? "Only visible to you" : "Visible to the team") +
+    "</span></div>" +
     (w ? workView() : knowledgeView()) +
     "</div></main></div>";
   sizeGraph();
@@ -438,10 +509,12 @@ function test(x) {
     (!st.stage || x.stage === st.stage) &&
     txt.includes(st.q.toLowerCase()) &&
     x.outcome.toLowerCase().includes(st.outcome.toLowerCase()) &&
-    x.constraints.toLowerCase().includes(st.constraints.toLowerCase()) &&
+    (x.constraints || "")
+      .toLowerCase()
+      .includes(st.constraints.toLowerCase()) &&
     (st.minProgress === "" || x.progress >= Number(st.minProgress)) &&
     (st.maxProgress === "" || x.progress <= Number(st.maxProgress)) &&
-    (!st.cadence || x.logs.some((l) => l.kind === st.cadence))
+    (!st.cadence || x.logs?.some((l) => l.kind === st.cadence))
   );
 }
 let draft = null;
@@ -554,7 +627,7 @@ function draftFace(kind) {
     "</form>"
   );
 }
-function flowMap({ root, groups, labels, empty = "" }) {
+function layoutTree({ root, groups, empty }, top, minimumHeight) {
   const s = sizes,
     leafStep = 53,
     groupGap = 22;
@@ -567,8 +640,7 @@ function flowMap({ root, groups, labels, empty = "" }) {
   const rowsHeight =
     heights.reduce((a, b) => a + b, 0) +
     Math.max(0, groups.length - 1) * groupGap;
-  const chartHeight = Math.max(355, rowsHeight + 30),
-    top = 62;
+  const chartHeight = Math.max(minimumHeight, rowsHeight + 30);
   y = top + (chartHeight - rowsHeight) / 2;
   const centers = heights.map((h) => {
     const c = y + h / 2;
@@ -604,7 +676,24 @@ function flowMap({ root, groups, labels, empty = "" }) {
       );
     });
   });
-  const H = top + chartHeight + 18;
+  if (!groups.length && empty) {
+    nodes +=
+      '<div class="mapempty" style="top:' + rootY + 'px">' + empty + "</div>";
+  }
+  return { nodes, lines, height: chartHeight };
+}
+function flowMap({ trees, labels }) {
+  const s = sizes;
+  let nodes = "",
+    lines = "",
+    top = 62;
+  for (const tree of trees) {
+    const layout = layoutTree(tree, top, trees.length === 1 ? 355 : 164);
+    nodes += layout.nodes;
+    lines += layout.lines;
+    top += layout.height + 16;
+  }
+  const H = top + 2;
   return (
     '<div class="board"><div class="viewport" tabindex="0" aria-label="Workflow canvas"><div class="plane" style="width:' +
     s.width +
@@ -629,7 +718,6 @@ function flowMap({ root, groups, labels, empty = "" }) {
       )
       .join("") +
     nodes +
-    (!groups.length ? '<div class="mapempty">' + empty + "</div>" : "") +
     '</div></div><div class="boardfoot"><span class="panhelp">' +
     ic("hand", "smalli") +
     " Drag canvas to pan</span>" +
@@ -686,9 +774,10 @@ function filterChips() {
     .join("");
 }
 function workView() {
-  if (!goals().some((g) => g.id === st.goal)) st.goal = goals()[0]?.id || "";
-  const g = id("goals", st.goal);
-  if (!g)
+  const monthGoals = goals();
+  const selected = monthGoals.find((g) => g.id === st.goal);
+  if (!selected) st.goal = "";
+  if (!monthGoals.length)
     return (
       '<div class="empty">No goals for ' +
       fmt(st.month, true) +
@@ -701,8 +790,9 @@ function workView() {
     attr("goals") +
     ">" +
     ic("flag", "smalli") +
-    E(g.scope) +
-    " goal " +
+    "<span>" +
+    E(selected ? selected.title : "All monthly goals") +
+    "</span>" +
     ic("down", "smalli") +
     '</button><div class="mode">' +
     btn("All work", "mine", "0", st.mine ? "" : "sel") +
@@ -734,9 +824,8 @@ function statusIcon(s) {
     "smalli",
   );
 }
-function workResults() {
-  const g = id("goals", st.goal),
-    ps = projects(),
+function goalTree(g) {
+  const ps = projects(g.id),
     active = filtering(),
     groups = [];
   let taskCount = 0,
@@ -804,19 +893,44 @@ function workResults() {
       children: leaves,
     });
   }
-  if (draft?.kind === "project")
+  if (draft?.kind === "project" && draft.parent === g.id)
     groups.push({ draft: true, body: draftFace("Project"), children: [] });
-  return flowMap({
+  if (!groups.length && active && !test({ ...g, progress })) return null;
+  return {
     root,
     groups,
+    projectCount,
+    taskCount,
+    empty:
+      ps.length && active
+        ? "No matching projects or tasks."
+        : btn("Add project", "branch-project", g.id, "textbtn", "plus"),
+  };
+}
+function workResults() {
+  const trees = goals()
+    .filter((g) => !st.goal || g.id === st.goal)
+    .map(goalTree)
+    .filter(Boolean);
+  if (!trees.length)
+    return (
+      '<div class="empty">No matching work. ' +
+      btn("Clear filters", "reset", "", "textbtn") +
+      "</div>"
+    );
+  return flowMap({
+    trees,
     labels: [
-      "Monthly goal",
-      quantity(projectCount, "project"),
-      quantity(taskCount, "task"),
+      quantity(trees.length, "monthly goal"),
+      quantity(
+        trees.reduce((sum, t) => sum + t.projectCount, 0),
+        "project",
+      ),
+      quantity(
+        trees.reduce((sum, t) => sum + t.taskCount, 0),
+        "task",
+      ),
     ],
-    empty: active
-      ? "No matching work. " + btn("Clear filters", "reset", "", "textbtn")
-      : "Add the first project with the goal’s +.",
   });
 }
 function groupType() {
@@ -830,6 +944,8 @@ function groupField(k) {
       : k.direction;
 }
 function groupItems() {
+  if (groupType() === "person" && st.space === "personal")
+    return [[String(st.user), pname(st.user)]];
   if (groupType() === "person") return people.map((p, i) => [String(i), p[0]]);
   if (groupType() === "project")
     return [
@@ -993,8 +1109,7 @@ function library() {
       "</span>",
   );
   return flowMap({
-    root,
-    groups,
+    trees: [{ root, groups, empty: "No research matches this view." }],
     labels: [
       "Library",
       mode === "person"
@@ -1004,7 +1119,6 @@ function library() {
           : "Research directions",
       "Research notes",
     ],
-    empty: "No research matches this view.",
   });
 }
 function quickBranch(kind, parent) {
@@ -1065,7 +1179,9 @@ function researchForm(i = "", branch = null) {
       "Contributor",
       select(
         "author",
-        people.map((p, i) => [i, p[0]]),
+        st.space === "personal"
+          ? [[st.user, pname(st.user)]]
+          : people.map((p, i) => [i, p[0]]),
         author,
       ),
     ) +
@@ -1423,20 +1539,22 @@ const select = (name, opts, val, extra = "") =>
     .join("") +
   "</select>";
 const owners = (ids) =>
-  '<div class="field"><span>Owners</span><div class="checks">' +
-  people
-    .map(
-      (p, i) =>
-        '<label><input type="checkbox" name="owners" value="' +
-        i +
-        '" ' +
-        (ids.includes(i) ? "checked" : "") +
-        ">" +
-        E(p[0]) +
-        "</label>",
-    )
-    .join("") +
-  "</div></div>";
+  st.space === "personal"
+    ? input("owners", st.user, 'type="hidden"')
+    : '<div class="field"><span>Owners</span><div class="checks">' +
+      people
+        .map(
+          (p, i) =>
+            '<label><input type="checkbox" name="owners" value="' +
+            i +
+            '" ' +
+            (ids.includes(i) ? "checked" : "") +
+            ">" +
+            E(p[0]) +
+            "</label>",
+        )
+        .join("") +
+      "</div></div>";
 const end = (submit = "Save changes") =>
   '<div class="end">' +
   btn("Cancel", "close") +
@@ -1464,9 +1582,13 @@ function edit(type, i = "", parent = "") {
     def = old.id ? old : null;
   modal = { type: "edit", entity: type, id: i };
   let content = "",
-    parentGoal = old.parent || st.goal,
+    parentGoal = old.parent || st.goal || goals()[0]?.id,
     parentProject =
-      old.parent || parent || projects()[0]?.id || db.projects[0]?.id || "";
+      old.parent ||
+      parent ||
+      projects(parentGoal)[0]?.id ||
+      db.projects[0]?.id ||
+      "";
   if (type === "project" && !db.goals.length) {
     edit("goal");
     return;
@@ -1501,10 +1623,9 @@ function edit(type, i = "", parent = "") {
   if (type === "goal") {
     content +=
       '<div class="two">' +
-      field(
-        "Goal type",
-        select("scope", ["Team", "Personal"], old.scope || "Team"),
-      ) +
+      '<input type="hidden" name="scope" value="' +
+      (st.space === "personal" ? "Personal" : "Team") +
+      '">' +
       field(
         "Month",
         input("month", old.month || st.month, 'type="month" required'),
@@ -1543,7 +1664,12 @@ function edit(type, i = "", parent = "") {
   if (def && ["project", "task"].includes(type))
     content += btn("Delete " + type, "delete-item", i, "deletebtn");
   panel(
-    (def ? "Edit " : "New ") + human[type],
+    (def ? "Edit " : "New ") +
+      (type === "goal"
+        ? st.space === "personal"
+          ? "personal goal"
+          : "team goal"
+        : human[type]),
     '<form id="editor">' +
       content +
       end(
@@ -1828,7 +1954,7 @@ function resetFilters() {
     maxProgress: "",
   });
 }
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!e.target.closest(".menu")) closeMenu();
   if (!b) {
@@ -1847,6 +1973,9 @@ document.addEventListener("click", (e) => {
     return;
   }
   switch (a) {
+    case "space":
+      await switchSpace(v);
+      break;
     case "delete-item":
       deletion(modal.entity, v);
       break;
@@ -1888,6 +2017,7 @@ document.addEventListener("click", (e) => {
       break;
     case "visit-person":
       close();
+      if (!(await switchSpace("team"))) break;
       Object.assign(st, {
         view: "knowledge",
         kmode: "person",
@@ -1912,6 +2042,7 @@ document.addEventListener("click", (e) => {
       break;
     case "goals":
       menu(b, [
+        ["All monthly goals", "goal", "", ic("layers", "smalli"), !st.goal],
         ...goals().map((g) => [
           g.title + " · " + g.scope,
           "goal",
@@ -1944,7 +2075,7 @@ document.addEventListener("click", (e) => {
     case "add-child-project": {
       const g = id("goals", v);
       st.view = "work";
-      st.goal = g.id;
+      if (st.goal) st.goal = g.id;
       st.month = g.month;
       quickBranch("project", v);
       break;
@@ -1954,7 +2085,7 @@ document.addEventListener("click", (e) => {
       const p = id("projects", v),
         g = id("goals", p.parent);
       st.view = "work";
-      st.goal = g.id;
+      if (st.goal) st.goal = g.id;
       st.month = g.month;
       quickBranch("task", v);
       break;
@@ -2019,7 +2150,11 @@ document.addEventListener("click", (e) => {
       break;
     case "download": {
       const a = document.createElement("a");
-      a.href = "/worktracker/api/files/" + encodeURIComponent(v);
+      a.href =
+        "/worktracker/api/" +
+        (st.space === "personal" ? "personal/" : "") +
+        "files/" +
+        encodeURIComponent(v);
       a.download = id("entries", v).file.name;
       a.click();
       break;
@@ -2274,7 +2409,7 @@ document.addEventListener("submit", async (e) => {
             : null,
       g = type === "goal" ? x : id("goals", p.parent);
     st.month = g.month;
-    st.goal = g.id;
+    if (st.goal) st.goal = type === "goal" && !existing ? "" : g.id;
     if (p) st.open.add(p.id);
     resetFilters();
   }

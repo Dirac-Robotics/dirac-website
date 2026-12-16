@@ -2056,3 +2056,52 @@ body {
     display: none;
   }
 }
+
+.picker span {
+  max-width: min(36vw, 230px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spacebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #dedede;
+  margin-bottom: 16px;
+}
+.spacetabs {
+  display: flex;
+  gap: 16px;
+}
+.spacetabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  color: #666;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+}
+.spacetabs button[aria-pressed="true"] {
+  color: #181818;
+  font-weight: 600;
+  border-color: #181818;
+}
+.audience {
+  color: #626262;
+  font-size: 11px;
+}
+.viewport {
+  height: max(390px, calc(100dvh - 318px));
+}
+@media (max-width: 620px) {
+  .audience {
+    font-size: 10px;
+  }
+  .viewport {
+    height: max(315px, calc(100dvh - 312px));
+  }
+}
